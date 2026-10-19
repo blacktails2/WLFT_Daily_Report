@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { TimeInput } from "@/components/time-input";
 import { Send, ChevronLeft, ChevronRight, Calendar } from "lucide-react";
 import { formatDate, addDays } from "@/lib/utils";
+import { useToday } from "@/lib/use-today";
 import { Toast } from "@/components/toast";
 import { PageTitle } from "@/components/page-title";
 
@@ -40,14 +41,24 @@ export default function HomePage() {
 
 function HomeContent() {
   const searchParams = useSearchParams();
-  const initialDate = searchParams.get("date") || formatDate(new Date());
+  const today = useToday();
+  const initialDate = searchParams.get("date") || today;
   const [date, setDate] = useState(initialDate);
+  const [prevToday, setPrevToday] = useState(today);
+  const [dirty, setDirty] = useState(false);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   const [overview, setOverview] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  // When the date rolls over while the page stays open, follow it if the user
+  // was on "today" and has no unsaved edits (so nothing typed gets discarded).
+  if (today !== prevToday) {
+    setPrevToday(today);
+    if (date === prevToday && !dirty) setDate(today);
+  }
 
   const loadReport = useCallback(async (targetDate: string) => {
     const res = await fetch(`/api/daily-reports/${targetDate}`);
@@ -68,6 +79,7 @@ function HomeContent() {
       setOverview("");
       setEntries({});
     }
+    setDirty(false);
   }, []);
 
   useEffect(() => {
@@ -117,6 +129,7 @@ function HomeContent() {
       [taskId]: { ...getEntry(taskId), ...updates },
     }));
     setSaved(false);
+    setDirty(true);
   }
 
   const totalHours = Object.values(entries).reduce(
@@ -141,6 +154,7 @@ function HomeContent() {
     });
     setSaving(false);
     setSaved(true);
+    setDirty(false);
     setToast("Report sent");
     setTimeout(() => setSaved(false), 2000);
   }
@@ -203,6 +217,7 @@ function HomeContent() {
             onChange={(e) => {
               setOverview(e.target.value);
               setSaved(false);
+              setDirty(true);
               e.target.style.height = "auto";
               e.target.style.height = e.target.scrollHeight + "px";
             }}

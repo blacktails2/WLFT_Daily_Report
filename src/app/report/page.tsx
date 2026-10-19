@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PageTitle } from "@/components/page-title";
+import { formatDate } from "@/lib/utils";
+import { useToday } from "@/lib/use-today";
 
 const BarChart = dynamic(() => import("recharts").then((mod) => mod.BarChart), { ssr: false });
 const Bar = dynamic(() => import("recharts").then((mod) => mod.Bar), { ssr: false });
@@ -76,8 +78,8 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Tooltip
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FULL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-function getDateRange(period: Period, offset: number) {
-  const now = new Date();
+function getDateRange(period: Period, offset: number, today: string) {
+  const now = new Date(today + "T00:00:00");
 
   if (period === "week") {
     const d = new Date(now);
@@ -88,8 +90,8 @@ function getDateRange(period: Period, offset: number) {
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
     return {
-      from: fmt(monday),
-      to: fmt(sunday),
+      from: formatDate(monday),
+      to: formatDate(sunday),
       label: `${SHORT_MONTHS[monday.getMonth()]} ${monday.getDate()}`,
     };
   }
@@ -98,18 +100,14 @@ function getDateRange(period: Period, offset: number) {
     const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
     const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
     return {
-      from: fmt(d),
-      to: fmt(last),
+      from: formatDate(d),
+      to: formatDate(last),
       label: `${FULL_MONTHS[d.getMonth()]} ${d.getFullYear()}`,
     };
   }
 
   const y = now.getFullYear() + offset;
   return { from: `${y}-01-01`, to: `${y}-12-31`, label: `${y}` };
-}
-
-function fmt(d: Date) {
-  return d.toISOString().split("T")[0];
 }
 
 function useIsMobile() {
@@ -129,8 +127,9 @@ export default function ReportPage() {
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<StatsData | null>(null);
   const isMobile = useIsMobile();
+  const today = useToday();
 
-  const range = useMemo(() => getDateRange(period, offset), [period, offset]);
+  const range = useMemo(() => getDateRange(period, offset, today), [period, offset, today]);
 
   useEffect(() => {
     fetch(`/api/stats?from=${range.from}&to=${range.to}`)

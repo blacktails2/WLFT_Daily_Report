@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef, useCallback, Fragment } from "rea
 import { ChevronUp, ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { PageTitle } from "@/components/page-title";
+import { useToday } from "@/lib/use-today";
 
 // --- Types ---
 
@@ -171,12 +172,9 @@ function HourDots({ entries }: { entries: ReportEntry[] }) {
 export default function CalendarPage() {
   const [mounted, setMounted] = useState(false);
 
-  const today = useMemo(() => {
-    const t = new Date();
-    return { year: t.getFullYear(), month: t.getMonth(), day: t.getDate() };
-  }, []);
-  const todayStr = fmtDate(today.year, today.month, today.day);
-  const todayMonth: MonthKey = { year: today.year, month: today.month };
+  const todayStr = useToday();
+  const [todayYear, todayMonthNum] = todayStr.split("-").map(Number);
+  const todayMonth: MonthKey = { year: todayYear, month: todayMonthNum - 1 };
 
   const [months, setMonths] = useState<MonthKey[]>(() => initMonths(todayMonth));
   const [activeMonth, setActiveMonth] = useState<MonthKey>(todayMonth);
