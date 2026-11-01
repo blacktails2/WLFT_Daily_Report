@@ -1,4 +1,4 @@
-import { pgTable, text, integer, date, timestamp, boolean, uuid, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, date, timestamp, boolean, uuid, jsonb, index } from "drizzle-orm/pg-core";
 
 export const tasks = pgTable("tasks", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -36,4 +36,4 @@ export const timeEntries = pgTable("time_entries", {
     .references(() => tasks.id, { onDelete: "restrict" }),
   hours: integer("hours").notNull(),
   memo: text("memo"),
-});
+}, (t) => [index("time_entries_task_id_idx").on(t.taskId)]);

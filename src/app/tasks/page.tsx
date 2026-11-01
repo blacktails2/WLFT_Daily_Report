@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Archive, ArchiveRestore, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Plus, Archive, ArchiveRestore, Trash2, Pencil } from "lucide-react";
 import { TrelloSettings } from "@/components/trello-settings";
 import { Toast } from "@/components/toast";
 import { PageTitle } from "@/components/page-title";
+import { TaskDot } from "@/components/task-dot";
 
 interface Task {
   id: string;
@@ -111,10 +113,9 @@ export default function TasksPage() {
             key={task.id}
             className="border-t border-[var(--color-main)] pt-3 pb-10 flex items-center gap-3 text-[18px] md:text-[21px]"
           >
-            <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: task.color }} />
-
-            <div className="flex-1">
-              {editingId === task.id ? (
+            {editingId === task.id ? (
+              <div className="flex-1 flex items-center gap-3">
+                <TaskDot color={task.color} className="w-3 h-3" />
                 <input
                   type="text"
                   value={editingName}
@@ -127,15 +128,25 @@ export default function TasksPage() {
                   className="w-full bg-transparent border-b border-[var(--color-accent)] outline-none"
                   autoFocus
                 />
-              ) : (
-                <span
-                  className="cursor-pointer"
-                  onClick={() => { setEditingId(task.id); setEditingName(task.name); }}
-                >
+              </div>
+            ) : (
+              <div className="flex-1">
+                <Link href={`/tasks/${task.id}`} className="group inline-flex items-center gap-3">
+                  <TaskDot color={task.color} className="w-3 h-3" />
                   {task.name}
-                </span>
-              )}
-            </div>
+                </Link>
+              </div>
+            )}
+
+            {editingId !== task.id && (
+              <button
+                onClick={() => { setEditingId(task.id); setEditingName(task.name); }}
+                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[var(--color-accent)] hover:text-white transition-all ease-in duration-100"
+                title="Rename"
+              >
+                <Pencil size={16} />
+              </button>
+            )}
 
             <button
               onClick={() => updateTask(task.id, { archived: true })}
@@ -175,8 +186,12 @@ export default function TasksPage() {
                   key={task.id}
                   className="border-t border-[var(--color-main)] pt-3 pb-10 flex items-center gap-3 opacity-40 text-[18px] md:text-[21px]"
                       >
-                  <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: task.color }} />
-                  <span className="flex-1">{task.name}</span>
+                  <div className="flex-1">
+                    <Link href={`/tasks/${task.id}`} className="group inline-flex items-center gap-3">
+                      <TaskDot color={task.color} className="w-3 h-3" />
+                      {task.name}
+                    </Link>
+                  </div>
                   <button
                     onClick={() => updateTask(task.id, { archived: false })}
                     className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[var(--color-accent)] hover:text-white transition-all ease-in duration-100"

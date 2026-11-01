@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import Link from "next/link";
 import { Pencil, X } from "lucide-react";
 import { useRouter, useParams } from "next/navigation";
 import { displayDate } from "@/lib/utils";
 import { PageTitle } from "@/components/page-title";
+import { TaskDot } from "@/components/task-dot";
 
 interface Entry {
   taskId: string;
@@ -100,15 +102,13 @@ function ReportCard({
         <div className="space-y-5">
           {report.entries.map((entry) => (
             <div key={entry.taskId}>
-              <div className="flex items-center gap-2">
-                <div
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: entry.taskColor }}
-                />
-                <span className="text-base font-medium">
-                  {entry.taskName}{entry.hours > 0 ? ` (${entry.hours}h)` : ""}
-                </span>
-              </div>
+              <Link
+                href={`/tasks/${entry.taskId}`}
+                className="group inline-flex items-center gap-2 text-base font-medium"
+              >
+                <TaskDot color={entry.taskColor} className="w-2 h-2" />
+                {entry.taskName}{entry.hours > 0 ? ` (${entry.hours}h)` : ""}
+              </Link>
               {entry.memo && (
                 <p className="text-sm mt-1 ml-4 whitespace-pre-wrap text-[var(--color-main-hover)]">
                   {entry.memo}
@@ -124,8 +124,13 @@ function ReportCard({
 
 export default function CalendarDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const targetDate = params.date as string;
+  // keyed so all state starts fresh when the target date changes
+  return <CalendarDetail key={targetDate} targetDate={targetDate} />;
+}
+
+function CalendarDetail({ targetDate }: { targetDate: string }) {
+  const router = useRouter();
 
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
@@ -134,7 +139,10 @@ export default function CalendarDetailPage() {
   const loadingOlderRef = useRef(false);
   const loadingNewerRef = useRef(false);
   const reportsRef = useRef<Report[]>([]);
-  reportsRef.current = reports;
+  // declared before the observer effect so the ref is current when it fires
+  useEffect(() => {
+    reportsRef.current = reports;
+  }, [reports]);
   // scrollHeight captured just before prepending, so the viewport can be
   // shifted by the added height after commit
   const scrollAdjustRef = useRef<number | null>(null);
@@ -144,10 +152,6 @@ export default function CalendarDetailPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setReports([]);
-    setHasOlder(true);
-    setHasNewer(true);
     fetch(`/api/daily-reports?around=${targetDate}&limit=10`)
       .then((r) => r.json())
       .then((data: Report[]) => {

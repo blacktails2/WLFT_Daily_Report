@@ -1,7 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { tasks, timeEntries } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { tasks, timeEntries, dailyReports } from "@/db/schema";
+import { eq, sql } from "drizzle-orm";
+
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+
+  const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
+  if (!task) {
+    return NextResponse.json({ error: "Task not found" }, { status: 404 });
+  }
+
+  const [summary] = await db
+    .select({
+      totalHours: sql<number>`coalesce(sum(${timeEntries.hours}), 0)::int`,
+      days: sql<number>`count(distinct ${dailyReports.date})::int`,
+      firstDate: sql<string | null>`min(${dailyReports.date})`,
+      lastDate: sql<string | null>`max(${dailyReports.date})`,
+    })
+    .from(timeEntries)
+    .innerJoin(dailyReports, eq(timeEntries.reportId, dailyReports.id))
+    .where(eq(timeEntries.taskId, id));
+
+  return NextResponse.json({ ...task, summary });
+}
 
 export async function PUT(
   request: NextRequest,
