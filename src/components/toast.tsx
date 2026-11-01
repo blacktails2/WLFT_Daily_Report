@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface ToastProps {
   message: string | null;
@@ -9,32 +9,41 @@ interface ToastProps {
 }
 
 export function Toast({ message, duration = 2000, onDone }: ToastProps) {
-  const [visible, setVisible] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const [prevMessage, setPrevMessage] = useState(message);
+
+  // A new message restarts the enter animation (adjusting state during render
+  // instead of in an effect avoids an extra render with the old state)
+  if (message !== prevMessage) {
+    setPrevMessage(message);
+    setExiting(false);
+  }
+
+  // Keep the latest onDone without restarting the timers whenever the parent
+  // re-renders with a new inline callback
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
 
   useEffect(() => {
-    if (message) {
-      setVisible(true);
-      setExiting(false);
+    if (!message) return;
 
-      const exitTimer = setTimeout(() => {
-        setExiting(true);
-      }, duration - 300);
+    const exitTimer = setTimeout(() => {
+      setExiting(true);
+    }, duration - 300);
 
-      const removeTimer = setTimeout(() => {
-        setVisible(false);
-        setExiting(false);
-        onDone();
-      }, duration);
+    const removeTimer = setTimeout(() => {
+      onDoneRef.current();
+    }, duration);
 
-      return () => {
-        clearTimeout(exitTimer);
-        clearTimeout(removeTimer);
-      };
-    }
-  }, [message, duration, onDone]);
+    return () => {
+      clearTimeout(exitTimer);
+      clearTimeout(removeTimer);
+    };
+  }, [message, duration]);
 
-  if (!visible || !message) return null;
+  if (!message) return null;
 
   return (
     <div

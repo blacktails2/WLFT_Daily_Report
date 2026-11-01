@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { TimeInput } from "@/components/time-input";
 import { Send, ChevronLeft, ChevronRight, Calendar } from "lucide-react";
 import { formatDate, addDays } from "@/lib/utils";
@@ -60,28 +61,6 @@ function HomeContent() {
     if (date === prevToday && !dirty) setDate(today);
   }
 
-  const loadReport = useCallback(async (targetDate: string) => {
-    const res = await fetch(`/api/daily-reports/${targetDate}`);
-    const data = await res.json();
-
-    if (data) {
-      setOverview(data.overview || "");
-      const entryMap: Record<string, Entry> = {};
-      for (const e of data.entries || []) {
-        entryMap[e.taskId] = {
-          taskId: e.taskId,
-          hours: e.hours,
-          memo: e.memo || "",
-        };
-      }
-      setEntries(entryMap);
-    } else {
-      setOverview("");
-      setEntries({});
-    }
-    setDirty(false);
-  }, []);
-
   useEffect(() => {
     // Auto-sync Trello if 24h since last sync
     fetch("/api/settings?key=trello")
@@ -104,8 +83,34 @@ function HomeContent() {
   }, []);
 
   useEffect(() => {
-    loadReport(date);
-  }, [date, loadReport]);
+    // cancelled guards against a slow response for a previous date
+    // overwriting the report of the date now shown
+    let cancelled = false;
+    fetch(`/api/daily-reports/${date}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (data) {
+          setOverview(data.overview || "");
+          const entryMap: Record<string, Entry> = {};
+          for (const e of data.entries || []) {
+            entryMap[e.taskId] = {
+              taskId: e.taskId,
+              hours: e.hours,
+              memo: e.memo || "",
+            };
+          }
+          setEntries(entryMap);
+        } else {
+          setOverview("");
+          setEntries({});
+        }
+        setDirty(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [date]);
 
   // Cmd+Enter to send
   useEffect(() => {
@@ -256,9 +261,9 @@ function HomeContent() {
         {tasks.length === 0 ? (
           <p className="text-[var(--color-main-hover)] text-center py-4">
             No tasks yet.{" "}
-            <a href="/tasks" className="text-[var(--color-accent)] hover:text-[var(--color-accent-hover)]">
+            <Link href="/tasks" className="text-[var(--color-accent)] hover:text-[var(--color-accent-hover)]">
               Create some tasks
-            </a>{" "}
+            </Link>{" "}
             first.
           </p>
         ) : (

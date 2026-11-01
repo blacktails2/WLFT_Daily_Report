@@ -29,22 +29,23 @@ export function TrelloSettings({ onSync }: { onSync: () => void }) {
   );
 
   useEffect(() => {
-    loadConfig();
+    let cancelled = false;
+    fetch("/api/settings?key=trello")
+      .then((res) => res.json())
+      .then((data: TrelloConfig | null) => {
+        if (cancelled || !data) return;
+        setConfig(data);
+        setApiKey(data.apiKey || "");
+        setToken(data.token || "");
+        setSelectedBoards(data.boardIds || []);
+        if (data.apiKey && data.token) {
+          setStep(data.boardIds?.length > 0 ? "done" : "boards");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  async function loadConfig() {
-    const res = await fetch("/api/settings?key=trello");
-    const data = await res.json();
-    if (data) {
-      setConfig(data);
-      setApiKey(data.apiKey || "");
-      setToken(data.token || "");
-      setSelectedBoards(data.boardIds || []);
-      if (data.apiKey && data.token) {
-        setStep(data.boardIds?.length > 0 ? "done" : "boards");
-      }
-    }
-  }
 
   async function saveCredentials() {
     setSaving(true);

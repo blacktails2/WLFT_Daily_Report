@@ -239,10 +239,15 @@ export default function CalendarPage() {
       if (m >= 1 && m <= 12) initialMonth = { year: y, month: m - 1 };
     }
 
-    // If SSR date differs from the initial month, re-initialize
+    // If SSR date differs from the initial month, re-initialize.
+    // This is a one-time, client-only correction after hydration (the URL and
+    // the client clock aren't known on the server), and the scroll below relies
+    // on this re-render happening before it, so it intentionally stays here.
     if (!mkEqual(initialMonth, todayMonth)) {
+      /* eslint-disable react-hooks/set-state-in-effect */
       setActiveMonth(initialMonth);
       setMonths(initMonths(initialMonth));
+      /* eslint-enable react-hooks/set-state-in-effect */
     }
 
     // Scroll to the initial month after re-render (double rAF ensures DOM is ready)
@@ -387,14 +392,12 @@ export default function CalendarPage() {
   // --- Task legend & total hours for active month ---
 
   const { activeMonthTasks, activeMonthHours } = useMemo(() => {
-    const key = mkStr(activeMonth);
-    const monthData = dataCache.current.get(key);
-    if (!monthData) return { activeMonthTasks: [], activeMonthHours: 0 };
-
+    // reports holds every fetched month (merged from the cache), so read it
+    // instead of the cache ref, which must not be read during render
     const taskMap: Record<string, { taskName: string; taskColor: string }> = {};
     let totalHours = 0;
 
-    Object.entries(monthData).forEach(([dateStr, r]) => {
+    Object.entries(reports).forEach(([dateStr, r]) => {
       // Only count days that belong to the active month
       const [y, m] = dateStr.split("-").map(Number);
       if (y !== activeMonth.year || m !== activeMonth.month + 1) return;
@@ -411,7 +414,6 @@ export default function CalendarPage() {
       activeMonthTasks: Object.values(taskMap),
       activeMonthHours: Math.round(totalHours * 10) / 10,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeMonth.year, activeMonth.month, reports]);
 
   // --- Marker ref callback ---

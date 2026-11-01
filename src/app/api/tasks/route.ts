@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { tasks, timeEntries, dailyReports } from "@/db/schema";
-import { eq, asc, desc, sql, max } from "drizzle-orm";
+import { eq, asc, max } from "drizzle-orm";
 import { getNextColor } from "@/lib/colors";
 
 export async function GET(request: NextRequest) {
