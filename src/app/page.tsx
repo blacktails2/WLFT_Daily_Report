@@ -4,11 +4,12 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { TimeInput } from "@/components/time-input";
-import { Send, ChevronLeft, ChevronRight, Calendar } from "lucide-react";
+import { Send, ChevronLeft, ChevronRight, Calendar, Copy, ClipboardPaste, Eraser } from "lucide-react";
 import { formatDate, addDays } from "@/lib/utils";
 import { useToday } from "@/lib/use-today";
 import { Toast } from "@/components/toast";
 import { PageTitle } from "@/components/page-title";
+import { ActionsMenu } from "@/components/actions-menu";
 
 const WEEKDAYS_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -30,6 +31,30 @@ interface Entry {
   taskId: string;
   hours: number;
   memo: string;
+}
+
+// Kept in localStorage so a copied report survives reloads and is shared
+// across tabs
+const COPIED_REPORT_KEY = "wlft:copied-report";
+
+interface CopiedReport {
+  date: string;
+  overview: string;
+  entries: Entry[];
+}
+
+function readCopiedReport(): CopiedReport | null {
+  try {
+    const raw = localStorage.getItem(COPIED_REPORT_KEY);
+    return raw ? (JSON.parse(raw) as CopiedReport) : null;
+  } catch {
+    return null;
+  }
+}
+
+function shortDate(dateStr: string): string {
+  const d = new Date(dateStr + "T00:00:00");
+  return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
 export default function HomePage() {
@@ -148,20 +173,76 @@ function HomeContent() {
       .map((t) => getEntry(t.id))
       .filter((e) => e.hours > 0 || e.memo);
 
-    await fetch("/api/daily-reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        date,
-        overview,
-        entries: entryList,
-      }),
-    });
+    if (!overview.trim() && entryList.every((e) => e.hours <= 0)) {
+      // Nothing left to keep (e.g. after "Clear this day"): remove the report
+      // instead of leaving an empty one behind. 404 just means none existed.
+      await fetch(`/api/daily-reports/${date}`, { method: "DELETE" });
+    } else {
+      await fetch("/api/daily-reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date,
+          overview,
+          entries: entryList,
+        }),
+      });
+    }
     setSaving(false);
     setSaved(true);
     setDirty(false);
     setToast("Report sent");
     setTimeout(() => setSaved(false), 2000);
+  }
+
+  function copyReport() {
+    const copied: CopiedReport = {
+      date,
+      overview,
+      entries: Object.values(entries).filter((e) => e.hours > 0 || e.memo),
+    };
+    localStorage.setItem(COPIED_REPORT_KEY, JSON.stringify(copied));
+    setToast(`Copied ${shortDate(date)}`);
+  }
+
+  function pasteReport(copied: CopiedReport) {
+    setOverview(copied.overview);
+    setEntries(Object.fromEntries(copied.entries.map((e) => [e.taskId, e])));
+    setSaved(false);
+    setDirty(true);
+    setToast("Pasted — press Send to apply");
+  }
+
+  function clearReport() {
+    setOverview("");
+    setEntries({});
+    setSaved(false);
+    setDirty(true);
+    setToast("Cleared — press Send to apply");
+  }
+
+  function getMenuItems() {
+    const copied = readCopiedReport();
+    return [
+      {
+        label: "Copy this day",
+        icon: <Copy size={14} />,
+        onSelect: copyReport,
+      },
+      {
+        label: "Paste (overwrite)",
+        icon: <ClipboardPaste size={14} />,
+        hint: copied ? `from ${shortDate(copied.date)}` : "nothing copied",
+        disabled: !copied,
+        onSelect: () => copied && pasteReport(copied),
+      },
+      {
+        label: "Clear this day",
+        icon: <Eraser size={14} />,
+        danger: true,
+        onSelect: clearReport,
+      },
+    ];
   }
 
   function navigateDate(offset: number) {
@@ -208,6 +289,7 @@ function HomeContent() {
           >
             <ChevronRight size={18} />
           </button>
+          <ActionsMenu getItems={getMenuItems} />
         </div>
       </div>
 
